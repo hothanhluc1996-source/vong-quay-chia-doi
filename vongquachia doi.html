@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Vòng Quay May Mắn - Chia Đội</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family: "Segoe UI", sans-serif;
+    }
+
+    body{
+      background: linear-gradient(135deg,#dff6ff,#fff6d8);
+      min-height:100vh;
+      padding:20px;
+      color:#1f2937;
+    }
+
+    h1{
+      text-align:center;
+      margin-bottom:20px;
+      color:#0f172a;
+      font-size:36px;
+      font-weight:800;
+      text-shadow:2px 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .container{
+      display:flex;
+      flex-wrap:wrap;
+      gap:20px;
+      justify-content:center;
+      align-items:flex-start;
+    }
+
+    /* LEFT */
+    .left-panel{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:18px;
+    }
+
+    .wheel-wrapper{
+      position:relative;
+      width:420px;
+      height:420px;
+    }
+
+    .pointer{
+      position:absolute;
+      top:-10px;
+      left:50%;
+      transform:translateX(-50%);
+      width:0;
+      height:0;
+      border-left:22px solid transparent;
+      border-right:22px solid transparent;
+      border-top:42px solid #ef4444;
+      z-index:20;
+      filter:drop-shadow(0 4px 4px rgba(0,0,0,0.3));
+    }
+
+    .wheel{
+      width:100%;
+      height:100%;
+      border-radius:50%;
+      border:10px solid white;
+      position:relative;
+      overflow:hidden;
+      transition:transform 6s cubic-bezier(0.17,0.67,0.18,1);
+      box-shadow:
+        0 12px 30px rgba(0,0,0,0.2),
+        inset 0 0 18px rgba(255,255,255,0.5);
+      background:
+        conic-gradient(
+          #ff6b6b 0deg 90deg,
+          #4ecdc4 90deg 180deg,
+          #ffd166 180deg 270deg,
+          #6c5ce7 270deg 360deg
+        );
+    }
+
+    .center-circle{
+      position:absolute;
+      width:90px;
+      height:90px;
+      background:white;
+      border-radius:50%;
+      top:50%;
+      left:50%;
+      transform:translate(-50%,-50%);
+      z-index:10;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      font-weight:900;
+      color:#0f172a;
+      box-shadow:0 4px 15px rgba(0,0,0,0.2);
+      border:6px solid #f8fafc;
+    }
+
+    .label{
+      position:absolute;
+      font-size:30px;
+      font-weight:800;
+      color:white;
+      text-shadow:2px 2px 6px rgba(0,0,0,0.4);
+    }
+
+    .a{ top:70px; right:80px; }
+    .b{ bottom:70px; right:80px; }
+    .c{ bottom:70px; left:80px; }
+    .d{ top:70px; left:80px; }
+
+    .controls{
+      width:100%;
+      max-width:420px;
+      background:white;
+      padding:18px;
+      border-radius:20px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.1);
+    }
+
+    .controls input{
+      width:100%;
+      padding:14px;
+      border-radius:12px;
+      border:2px solid #dbeafe;
+      font-size:16px;
+      margin-bottom:12px;
+      outline:none;
+    }
+
+    .btn-group{
+      display:flex;
+      gap:12px;
+    }
+
+    button{
+      flex:1;
+      padding:14px;
+      border:none;
+      border-radius:14px;
+      font-size:17px;
+      font-weight:700;
+      cursor:pointer;
+      transition:0.25s;
+    }
+
+    .spin-btn{
+      background:#2563eb;
+      color:white;
+    }
+
+    .spin-btn:hover{
+      transform:translateY(-2px);
+      background:#1d4ed8;
+    }
+
+    .reset-btn{
+      background:#ef4444;
+      color:white;
+    }
+
+    .reset-btn:hover{
+      transform:translateY(-2px);
+      background:#dc2626;
+    }
+
+    /* GUIDE */
+    .guide{
+      width:300px;
+      background:white;
+      border-radius:20px;
+      padding:20px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.1);
+    }
+
+    .guide h2{
+      color:#2563eb;
+      margin-bottom:14px;
+      font-size:24px;
+    }
+
+    .guide ol{
+      padding-left:20px;
+      line-height:1.9;
+      font-size:16px;
+    }
+
+    /* RESULT */
+    .results{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:18px;
+      width:100%;
+      max-width:700px;
+    }
+
+    .team-box{
+      border-radius:20px;
+      padding:18px;
+      min-height:260px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.1);
+    }
+
+    .team-box h3{
+      text-align:center;
+      margin-bottom:14px;
+      font-size:24px;
+      color:#0f172a;
+    }
+
+    .team-box ul{
+      list-style:none;
+    }
+
+    .team-box li{
+      padding:8px 10px;
+      margin-bottom:6px;
+      background:rgba(255,255,255,0.6);
+      border-radius:10px;
+      font-weight:600;
+    }
+
+    .teamA{ background:#ffd6d6; }
+    .teamB{ background:#d6fffb; }
+    .teamC{ background:#fff3c4; }
+    .teamD{ background:#e4ddff; }
+
+    .footer-note{
+      text-align:center;
+      margin-top:18px;
+      font-size:14px;
+      color:#475569;
+      font-style:italic;
+    }
+
+    @media(max-width:900px){
+      .wheel-wrapper{
+        width:320px;
+        height:320px;
+      }
+
+      .label{
+        font-size:22px;
+      }
+
+      .results{
+        grid-template-columns:1fr;
+      }
+
+      h1{
+        font-size:28px;
+      }
+
+      .guide{
+        width:100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🎉 VÒNG QUAY MAY MẮN - CHIA ĐỘI 🎉</h1>
+
+  <div class="container">
+
+    <!-- LEFT -->
+    <div class="left-panel">
+
+      <div class="wheel-wrapper">
+        <div class="pointer"></div>
+
+        <div class="wheel" id="wheel">
+          <div class="label a">ĐỘI A</div>
+          <div class="label b">ĐỘI B</div>
+          <div class="label c">ĐỘI C</div>
+          <div class="label d">ĐỘI D</div>
+        </div>
+
+        <div class="center-circle">
+          QUAY
+        </div>
+      </div>
+
+      <div class="controls">
+        <input type="text" id="playerName" placeholder="Nhập tên thí sinh..." />
+
+        <div class="btn-group">
+          <button class="spin-btn" onclick="spinWheel()">🎯 QUAY</button>
+          <button class="reset-btn" onclick="resetData()">🗑 RESET</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- GUIDE -->
+    <div class="guide">
+      <h2>📌 HƯỚNG DẪN</h2>
+
+      <ol>
+        <li>Nhập tên thí sinh vào ô nhập liệu.</li>
+        <li>Nhấn nút <b>QUAY</b>.</li>
+        <li>Chờ vòng quay dừng lại.</li>
+        <li>Mũi tên sẽ chỉ vào đội tương ứng.</li>
+        <li>Kết quả tự động lưu online.</li>
+        <li>Tất cả thí sinh đều có thể xem kết quả.</li>
+        <li>Nếu đội đã đủ 10 người sẽ tự chọn lại.</li>
+      </ol>
+    </div>
+
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" style="margin:25px auto;">
+
+    <div class="team-box teamA">
+      <h3>ĐỘI A</h3>
+      <ul id="listA"></ul>
+    </div>
+
+    <div class="team-box teamB">
+      <h3>ĐỘI B</h3>
+      <ul id="listB"></ul>
+    </div>
+
+    <div class="team-box teamC">
+      <h3>ĐỘI C</h3>
+      <ul id="listC"></ul>
+    </div>
+
+    <div class="team-box teamD">
+      <h3>ĐỘI D</h3>
+      <ul id="listD"></ul>
+    </div>
+
+  </div>
+
+  <div class="footer-note">
+    Hệ thống tự động đồng bộ dữ liệu online cho tất cả người tham gia.
+  </div>
+
+<script>
+
+  // =========================
+  // FIREBASE CONFIG
+  // =========================
+  // THAY THÔNG TIN FIREBASE CỦA BẠN VÀO ĐÂY
+  const firebaseConfig = {
+    apiKey: "AIzaSyDu8JW5zoJ7bUD_hvJbMRoakfMsVGo_K7A",
+    authDomain: "vong-quay-may-man-b3299.firebaseapp.com",
+    databaseURL: "https://vong-quay-may-man-b3299-default-rtdb.firebaseio.com",
+    projectId: "vong-quay-may-man-b3299",
+    storageBucket: "vong-quay-may-man-b3299.firebasestorage.app",
+    messagingSenderId: "56474923103",
+    appId: "1:56474923103:web:4ad6db3b096880041cabea"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+
+  const db = firebase.database();
+
+  // =========================
+  // DATA
+  // =========================
+  const wheel = document.getElementById("wheel");
+
+  const teams = [
+    {name:"A", start:0, end:90},
+    {name:"B", start:90, end:180},
+    {name:"C", start:180, end:270},
+    {name:"D", start:270, end:360}
+  ];
+
+  let currentRotation = 0;
+  let spinning = false;
+
+  // =========================
+  // SPIN
+  // =========================
+  async function spinWheel(){
+
+    if(spinning) return;
+
+    const playerName = document.getElementById("playerName").value.trim();
+
+    if(playerName === ""){
+      alert("Vui lòng nhập tên thí sinh!");
+      return;
+    }
+
+    spinning = true;
+
+    // Lấy dữ liệu hiện tại
+    const snapshot = await db.ref("teams").once("value");
+    const data = snapshot.val() || {
+      A:[], B:[], C:[], D:[]
+    };
+
+    // Kiểm tra đủ 40 người
+    const total =
+      data.A.length +
+      data.B.length +
+      data.C.length +
+      data.D.length;
+
+    if(total >= 40){
+      alert("Đã đủ 40 thí sinh!");
+      spinning = false;
+      return;
+    }
+
+    // Tìm đội còn chỗ
+    let availableTeams = [];
+
+    for(let key in data){
+      if(data[key].length < 10){
+        availableTeams.push(key);
+      }
+    }
+
+    // Random đội
+    const selectedTeam =
+      availableTeams[
+        Math.floor(Math.random() * availableTeams.length)
+      ];
+
+    // Góc chính giữa của ô
+    let targetAngle = 0;
+
+    if(selectedTeam === "A") targetAngle = 45;
+    if(selectedTeam === "B") targetAngle = 135;
+    if(selectedTeam === "C") targetAngle = 225;
+    if(selectedTeam === "D") targetAngle = 315;
+
+    // Xoay nhiều vòng
+    const extraSpin = 360 * 6;
+
+    currentRotation =
+      extraSpin + (360 - targetAngle);
+
+    wheel.style.transform =
+      `rotate(${currentRotation}deg)`;
+
+    // Sau khi quay
+    setTimeout(async ()=>{
+
+      // Lưu dữ liệu
+      data[selectedTeam].push(playerName);
+
+      await db.ref("teams").set(data);
+
+      document.getElementById("playerName").value = "";
+
+      spinning = false;
+
+    }, 6200);
+  }
+
+  // =========================
+  // RESET
+  // =========================
+  async function resetData(){
+
+    const confirmReset =
+      confirm("Bạn có chắc muốn RESET toàn bộ dữ liệu?");
+
+    if(!confirmReset) return;
+
+    await db.ref("teams").set({
+      A:[],
+      B:[],
+      C:[],
+      D:[]
+    });
+
+    alert("Đã reset dữ liệu!");
+  }
+
+  // =========================
+  // RENDER
+  // =========================
+  db.ref("teams").on("value",(snapshot)=>{
+
+    const data = snapshot.val() || {
+      A:[], B:[], C:[], D:[]
+    };
+
+    renderList("A", data.A);
+    renderList("B", data.B);
+    renderList("C", data.C);
+    renderList("D", data.D);
+
+  });
+
+  function renderList(team, arr){
+
+    const ul = document.getElementById("list"+team);
+
+    ul.innerHTML = "";
+
+    arr.forEach((name,index)=>{
+
+      const li = document.createElement("li");
+
+      li.innerHTML =
+        `<b>${index+1}.</b> ${name}`;
+
+      ul.appendChild(li);
+
+    });
+  }
+
+</script>
+
+</body>
+</html>
